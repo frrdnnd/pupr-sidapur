@@ -1,0 +1,80 @@
+# ============================================================
+# SIDAPUR - Deployment (VPS / server dinas)
+# Menjalankan PostgreSQL + migrasi + aplikasi Next.js.
+#
+#   cp .env.example .env      # lalu edit nilainya (WAJIB)
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Catatan penting sebelum deploy, ubah di `.env`:
+#   - POSTGRES_PASSWORD  -> password kuat
+#   - DATABASE_URL       -> host `db` (bukan localhost), password sama
+#   - NEXTAUTH_SECRET    -> openssl rand -base64 32
+#   - NEXTAUTH_URL       -> domain/IP publik aplikasi
+#   - ADMIN_PASSWORD     -> password admin awal
+#
+# Port DB sengaja TIDAK diekspos ke host demi keamanan.
+# ============================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: sidapur-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sidapur}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib diisi di .env}
+      POSTGRES_DB: ${POSTGRES_DB:-sidapur}
+    volumes:
+      - sidapur_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sidapur} -d ${POSTGRES_DB:-sidapur}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Job sekali jalan: menerapkan migrasi lalu mengisi master data + akun admin.
+  # Memakai stage `builder` karena di sanalah Prisma CLI tersedia.
+  # Seed bersifat idempotent sehingga aman dijalankan setiap kali deploy.
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    container_name: sidapur-migrate
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL wajib diisi di .env}
+      ADMIN_NAME: ${ADMIN_NAME:-Administrator SIDAPUR}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?ADMIN_EMAIL wajib diisi di .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD wajib diisi di .env}
+    command: >
+      sh -c "npx prisma migrate deploy &&
+             node dist-seed/seed.js"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+    container_name: sidapur-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL wajib diisi di .env}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?NEXTAUTH_SECRET wajib diisi di .env}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:?NEXTAUTH_URL wajib diisi di .env}
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: "0.0.0.0"
+    ports:
+      - "${APP_PORT:-3000}:3000"
+
+volumes:
+  sidapur_pgdata:

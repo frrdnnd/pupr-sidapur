@@ -1,0 +1,19 @@
+{
+  // Dipakai HANYA saat build Docker: mengkompilasi prisma/seed.ts menjadi
+  // dist-seed/seed.js supaya seed bisa dijalankan di container produksi
+  // tanpa perlu tsx / typescript.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noEmit": false,
+    "outDir": "dist-seed",
+    "rootDir": "prisma",
+    "types": ["node"]
+  },
+  "include": ["prisma/seed.ts"]
+}

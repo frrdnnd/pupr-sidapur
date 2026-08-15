@@ -1,0 +1,32 @@
+# ============================================================
+# SIDAPUR - Local development
+# Hanya menjalankan PostgreSQL. Aplikasi Next.js dijalankan di host
+# dengan `npm run dev` supaya hot-reload tetap cepat.
+#
+#   docker compose up -d
+#
+# Untuk deploy (app + db dalam satu compose) gunakan:
+#   docker compose -f docker-compose.prod.yml up -d --build
+# ============================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: sidapur-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sidapur}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sidapur_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-sidapur}
+    ports:
+      - "5432:5432"
+    volumes:
+      - sidapur_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sidapur} -d ${POSTGRES_DB:-sidapur}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  sidapur_pgdata:

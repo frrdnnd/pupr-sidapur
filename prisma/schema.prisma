@@ -1,0 +1,90 @@
+// SIDAPUR - Sistem Informasi Data PUPR-PKPP
+// Skema database. Semua master data (kategori & jenis dokumen) disimpan
+// di database, bukan di-hardcode, sehingga bisa dikelola lewat panel admin.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Level akses. Semua akun adalah staff internal dinas.
+/// ADMIN = CRUD dokumen + kelola master data + kelola user.
+/// STAFF = read-only (search, preview, download).
+enum Role {
+  ADMIN
+  STAFF
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String   @db.VarChar(150)
+  email     String   @unique @db.VarChar(190)
+  /// Hash bcrypt, tidak pernah menyimpan password polos.
+  password  String
+  role      Role     @default(STAFF)
+  createdAt DateTime @default(now())
+
+  documents Document[] @relation("DocumentUploader")
+
+  @@map("users")
+}
+
+/// Master kategori besar. Seed awal: Perencanaan, Monev, Data Sektoral.
+model Category {
+  id   String @id @default(cuid())
+  name String @unique @db.VarChar(120)
+
+  documentTypes DocumentType[]
+  documents     Document[]
+
+  @@map("categories")
+}
+
+/// Master jenis dokumen, selalu berada di bawah satu kategori.
+model DocumentType {
+  id         String   @id @default(cuid())
+  name       String   @db.VarChar(160)
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  documents Document[]
+
+  // Nama jenis dokumen unik per kategori (boleh sama antar kategori).
+  @@unique([categoryId, name])
+  @@index([categoryId])
+  @@map("document_types")
+}
+
+model Document {
+  id             String       @id @default(cuid())
+  categoryId     String
+  category       Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  documentTypeId String
+  documentType   DocumentType @relation(fields: [documentTypeId], references: [id], onDelete: Restrict)
+
+  /// Nama dokumen, misal "DPA Dinas PUPR".
+  name        String  @db.VarChar(255)
+  /// Tahun anggaran / tahun dokumen.
+  year        Int
+  /// Versi dokumen, misal "Murni" atau "Perubahan".
+  version     String  @db.VarChar(120)
+  description String? @db.Text
+  /// Link Google Drive ke berkas aslinya.
+  driveLink   String  @db.VarChar(600)
+
+  uploadedById String
+  uploadedBy   User   @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+  @@index([documentTypeId])
+  @@index([year])
+  @@index([name])
+  @@map("documents")
+}
