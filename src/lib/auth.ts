@@ -11,6 +11,13 @@ if (!process.env.NEXTAUTH_SECRET) {
   );
 }
 
+/**
+ * Login memakai email + password yang dibuatkan administrator.
+ *
+ * Akun Google TIDAK dipakai untuk masuk. Unggahan ke Google Drive memakai satu
+ * akun dinas yang diotorisasi terpisah (lihat src/lib/google-drive.ts),
+ * sehingga pegawai tidak perlu punya akun Google sama sekali.
+ */
 export const authOptions: NextAuthOptions = {
   // Credentials provider mewajibkan strategy JWT (bukan database session).
   session: {

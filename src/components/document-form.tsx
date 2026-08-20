@@ -18,20 +18,27 @@ import {
   createDocument,
   updateDocument,
 } from "@/app/(protected)/admin/dokumen/actions";
-import { parseDriveLink } from "@/lib/drive";
 import type { CategoryTree } from "@/lib/queries";
-import { documentSchema, type DocumentInput } from "@/lib/validations";
+import {
+  documentFormSchema,
+  type DocumentFormInput,
+} from "@/lib/validations";
 
 export function DocumentForm({
   categories,
   document,
+  driveReady,
 }: {
   categories: CategoryTree;
   /** Diisi saat mode edit. */
-  document?: DocumentInput & { id: string };
+  document?: DocumentFormInput & { id: string; driveLink: string };
+  /** Apakah akun Google Drive dinas sudah diotorisasi. */
+  driveReady: boolean;
 }) {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
   const isEdit = Boolean(document);
 
   const {
@@ -41,8 +48,8 @@ export function DocumentForm({
     setValue,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<DocumentInput>({
-    resolver: zodResolver(documentSchema),
+  } = useForm<DocumentFormInput>({
+    resolver: zodResolver(documentFormSchema),
     defaultValues: document ?? {
       categoryId: "",
       documentTypeId: "",
@@ -50,13 +57,11 @@ export function DocumentForm({
       year: new Date().getFullYear(),
       version: "",
       description: "",
-      driveLink: "",
     },
   });
 
   // useWatch (bukan watch) agar aman terhadap memoisasi React Compiler.
   const categoryId = useWatch({ control, name: "categoryId" });
-  const driveLink = useWatch({ control, name: "driveLink" });
 
   // Dropdown jenis dokumen bergantung pada kategori yang dipilih.
   const documentTypes = useMemo(
@@ -64,23 +69,24 @@ export function DocumentForm({
     [categories, categoryId],
   );
 
-  // Pratinjau hasil parsing link supaya admin tahu link-nya benar.
-  const driveInfo = useMemo(
-    () => (driveLink ? parseDriveLink(driveLink) : null),
-    [driveLink],
-  );
-
-  async function onSubmit(values: DocumentInput) {
+  async function onSubmit(values: DocumentFormInput) {
     setFormError(null);
+    setFileError(null);
+
+    if (!document && !file) {
+      setFileError("Pilih file yang akan diunggah.");
+      return;
+    }
 
     const result = document
-      ? await updateDocument(document.id, values)
-      : await createDocument(values);
+      ? await updateDocument(document.id, values, file ?? undefined)
+      : await createDocument(values, file!);
 
     if (!result.ok) {
       setFormError(result.error);
       for (const [field, message] of Object.entries(result.fieldErrors ?? {})) {
-        setError(field as keyof DocumentInput, { type: "server", message });
+        if (field === "file") setFileError(message);
+        else setError(field as keyof DocumentFormInput, { type: "server", message });
       }
       return;
     }
@@ -152,7 +158,7 @@ export function DocumentForm({
           label="Nama dokumen"
           htmlFor="name"
           error={errors.name?.message}
-          hint="Contoh: DPA Dinas PUPR-PKPP"
+          hint="Contoh: DPA Dinas PUPR"
           required
         >
           <input
@@ -221,31 +227,39 @@ export function DocumentForm({
         </Field>
 
         <Field
-          label="Link Google Drive"
-          htmlFor="driveLink"
-          error={errors.driveLink?.message}
-          hint="Tempel link berbagi dari Google Drive. Pastikan izin berbagi minimal 'siapa saja yang memiliki link' agar pratinjau tampil."
-          required
+          label={document ? "Ganti file" : "Upload file"}
+          htmlFor="file"
+          error={fileError ?? undefined}
+          hint={
+            document
+              ? "Opsional. Kosongkan bila tetap memakai berkas yang sekarang. Maksimal 100 MB."
+              : "Berkas diunggah ke Google Drive dinas. Maksimal 100 MB."
+          }
+          required={!document}
         >
           <input
-            id="driveLink"
-            type="url"
-            className={inputClass(Boolean(errors.driveLink))}
-            placeholder="https://drive.google.com/file/d/…/view?usp=sharing"
-            {...register("driveLink")}
+            id="file"
+            type="file"
+            className={inputClass(Boolean(fileError))}
+            onChange={(event) => {
+              setFile(event.target.files?.[0] ?? null);
+              setFileError(null);
+            }}
           />
         </Field>
 
-        {driveInfo?.id ? (
+        {driveReady ? (
           <Alert tone="success">
-            Link terdeteksi sebagai{" "}
-            {driveInfo.kind === "folder" ? "folder" : "berkas"} Google Drive
-            dengan ID <code className="font-mono text-xs">{driveInfo.id}</code>.
-            {driveInfo.kind === "folder"
-              ? " Folder tidak bisa dipratinjau, hanya bisa dibuka di Drive."
-              : " Pratinjau akan tampil di halaman detail."}
+            Berkas akan tersimpan di Google Drive dinas, di dalam folder sesuai
+            kategori yang dipilih.
           </Alert>
-        ) : null}
+        ) : (
+          <Alert>
+            Google Drive dinas belum diotorisasi, sehingga berkas belum bisa
+            diunggah. Hubungi pengelola aplikasi untuk menjalankan{" "}
+            <code className="font-mono text-xs">npm run drive:auth</code>.
+          </Alert>
+        )}
       </Card>
 
       <div className="flex flex-wrap gap-3">

@@ -1,6 +1,6 @@
 # Penjelasan Proyek SIDAPUR
 
-**Sistem Informasi Data PUPR-PKPP** — aplikasi web internal untuk manajemen
+**Sistem Informasi Data PUPR** — aplikasi web internal untuk manajemen
 dokumen Dinas Pekerjaan Umum dan Penataan Ruang – Perumahan dan Kawasan
 Permukiman.
 

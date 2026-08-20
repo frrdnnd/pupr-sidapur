@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { DocumentFilterBar } from "@/components/document-filter-bar";
 import { DocumentTable } from "@/components/document-table";
 import { EmptyState, PageHeader } from "@/components/ui";
+import { getAllowedCategoryIds, isCategoryAllowed } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import {
   findCategoryBySlug,
@@ -35,11 +36,16 @@ export default async function CategoryPage({
   params,
   searchParams,
 }: PageProps) {
-  await requireUser();
+  const user = await requireUser();
 
   const { kategori } = await params;
   const category = await findCategoryBySlug(kategori);
   if (!category) notFound();
+
+  // Kategori yang bukan haknya diperlakukan seolah tidak ada, supaya tidak
+  // membocorkan kategori apa saja yang dimiliki bidang lain.
+  const allowedCategoryIds = await getAllowedCategoryIds(user);
+  if (!isCategoryAllowed(allowedCategoryIds, category.id)) notFound();
 
   const { q, jenis, tahun, versi } = await searchParams;
   const year = tahun && /^\d{4}$/.test(tahun) ? Number(tahun) : undefined;
@@ -53,6 +59,7 @@ export default async function CategoryPage({
     getFilterOptions(category.id),
     findDocuments({
       q,
+      allowedCategoryIds,
       categoryId: category.id,
       documentTypeId: jenis || undefined,
       year,

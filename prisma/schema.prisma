@@ -1,4 +1,4 @@
-// SIDAPUR - Sistem Informasi Data PUPR-PKPP
+// SIDAPUR - Sistem Informasi Data PUPR
 // Skema database. Semua master data (kategori & jenis dokumen) disimpan
 // di database, bukan di-hardcode, sehingga bisa dikelola lewat panel admin.
 
@@ -30,6 +30,10 @@ model User {
 
   documents Document[] @relation("DocumentUploader")
 
+  /// Kategori yang boleh diakses. Hanya berlaku untuk role STAFF —
+  /// ADMIN selalu dapat melihat seluruh kategori tanpa perlu didaftarkan.
+  categories Category[] @relation("CategoryAccess")
+
   @@map("users")
 }
 
@@ -38,8 +42,14 @@ model Category {
   id   String @id @default(cuid())
   name String @unique @db.VarChar(120)
 
+  /// ID folder Google Drive milik kategori ini. Dibuat otomatis saat
+  /// dokumen pertama diunggah, lalu dipakai ulang untuk unggahan berikutnya.
+  driveFolderId String? @db.VarChar(120)
+
   documentTypes DocumentType[]
   documents     Document[]
+  /// Staff yang berhak mengakses kategori ini.
+  allowedUsers  User[]         @relation("CategoryAccess")
 
   @@map("categories")
 }
@@ -73,8 +83,14 @@ model Document {
   /// Versi dokumen, misal "Murni" atau "Perubahan".
   version     String  @db.VarChar(120)
   description String? @db.Text
-  /// Link Google Drive ke berkas aslinya.
+  /// Link Google Drive ke berkas aslinya (untuk rujukan admin).
   driveLink   String  @db.VarChar(600)
+  /// ID berkas di Google Drive. Dipakai untuk menyalurkan isi berkas ke
+  /// pengguna yang sudah login, dan untuk menghapus berkas saat dokumen dihapus.
+  driveFileId String? @db.VarChar(120)
+  /// Jenis berkas (MIME). Disimpan saat unggah supaya halaman detail tahu
+  /// apakah berkas bisa dipratinjau tanpa perlu bertanya ke Drive tiap kali.
+  driveMimeType String? @db.VarChar(160)
 
   uploadedById String
   uploadedBy   User   @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: Restrict)

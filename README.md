@@ -1,12 +1,13 @@
-# SIDAPUR — Sistem Informasi Data PUPR-PKPP
+# SIDAPUR — Sistem Informasi Data PUPR
 
 Aplikasi web **internal** untuk manajemen dokumen Dinas Pekerjaan Umum dan
-Penataan Ruang – Perumahan dan Kawasan Permukiman.
+Penataan Ruang.
 
 Seluruh halaman berada di balik autentikasi — tidak ada bagian aplikasi yang
-bisa diakses publik. Dokumen tidak diunggah ke server, melainkan disimpan di
-Google Drive; SIDAPUR mengelola **metadata + link**-nya dan menyediakan
-pratinjau langsung di dalam aplikasi.
+bisa diakses publik. Berkas dokumen diunggah lewat aplikasi dan disimpan di
+**satu akun Google Drive milik dinas** — bukan di server, bukan pula di Drive
+pribadi pegawai. Berkas tetap privat di Drive dan hanya bisa dibuka lewat
+SIDAPUR oleh pegawai yang berhak atas bidangnya.
 
 ---
 
@@ -20,11 +21,12 @@ pratinjau langsung di dalam aplikasi.
 6. [Perintah yang Tersedia](#perintah-yang-tersedia)
 7. [Struktur Halaman](#struktur-halaman)
 8. [Struktur Folder](#struktur-folder)
-9. [Cara Kerja Link Google Drive](#cara-kerja-link-google-drive)
-10. [Build Produksi](#build-produksi)
-11. [Deploy ke VPS / Server Dinas](#deploy-ke-vps--server-dinas)
-12. [Backup & Restore Database](#backup--restore-database)
-13. [Troubleshooting](#troubleshooting)
+9. [Cara Kerja Penyimpanan Dokumen](#cara-kerja-penyimpanan-dokumen)
+10. [Hak Akses Dokumen](#hak-akses-dokumen)
+11. [Build Produksi](#build-produksi)
+12. [Deploy ke VPS / Server Dinas](#deploy-ke-vps--server-dinas)
+13. [Backup & Restore Database](#backup--restore-database)
+14. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -38,19 +40,21 @@ pratinjau langsung di dalam aplikasi.
 - **Pencarian global** berdasarkan nama dokumen, keterangan, jenis, atau tahun.
 - **Halaman per kategori** dengan filter jenis dokumen, tahun, dan versi.
   Semua filter tercermin di URL sehingga hasilnya bisa dibagikan antar staff.
-- **Halaman detail dokumen**: metadata lengkap, pratinjau berkas Google Drive
-  langsung di halaman (iframe), tombol *Buka di Google Drive* dan *Download*.
+- **Halaman detail dokumen**: metadata lengkap, pratinjau berkas (PDF, gambar,
+  teks) langsung di halaman, dan tombol *Unduh berkas*.
+- **Tombol unduh di daftar dokumen** — mengambil berkas tanpa membuka detail.
 - **Ubah password sendiri** lewat menu profil.
 
 ### Tambahan untuk role `ADMIN`
 
 - **CRUD dokumen** — form dengan dropdown kategori dan jenis dokumen yang
-  saling bergantung (*dependent dropdown*), validasi link Google Drive, dan
-  tanggal upload otomatis.
+  saling bergantung (*dependent dropdown*), unggah berkas langsung ke Google
+  Drive dinas, dan tanggal upload otomatis.
 - **Kelola master data** — tambah/ubah/hapus Kategori dan Jenis Dokumen tanpa
   mengubah kode. Data yang masih dipakai dokumen tidak dapat dihapus.
 - **Kelola pengguna** — buat akun staff baru, reset password, ubah role, hapus
-  akun. Sistem selalu menyisakan minimal satu admin.
+  akun, dan bila perlu batasi aksesnya ke bidang tertentu. Sistem selalu
+  menyisakan minimal satu admin.
 
 ### Role
 
@@ -62,6 +66,9 @@ pratinjau langsung di dalam aplikasi.
 | Tambah / ubah / hapus dokumen   |   —   |   ✅   |
 | Kelola kategori & jenis dokumen |   —   |   ✅   |
 | Kelola akun pengguna            |   —   |   ✅   |
+
+Seluruh pegawai dapat mengakses semua dokumen lintas bidang. Pembatasan per
+bidang tersedia sebagai opsi — lihat [Hak Akses Dokumen](#hak-akses-dokumen).
 
 Pembatasan role diterapkan di **tiga lapis**: navigasi (menu disembunyikan),
 proxy/middleware (route `/admin/*` diblokir), dan di dalam setiap Server Action
@@ -126,6 +133,10 @@ ADMIN_PASSWORD="<password-sementara-minimal-8-karakter>"
 
 Untuk development, nilai `DATABASE_URL` bawaan sudah cocok dengan
 `docker-compose.yml`, jadi tidak perlu diubah.
+
+Pengaturan Google Drive dijelaskan terpisah di
+[Cara Kerja Penyimpanan Dokumen](#cara-kerja-penyimpanan-dokumen). Aplikasi
+tetap bisa dijalankan tanpa itu — hanya fitur unggah berkas yang belum aktif.
 
 ### 3. Jalankan database
 
@@ -211,6 +222,7 @@ sendiri lewat menu Ubah Password.
 | `npm run db:seed`     | Mengisi master data + akun admin                     |
 | `npm run db:studio`   | Membuka Prisma Studio (GUI database)                 |
 | `npm run db:reset`    | ⚠️ Menghapus seluruh data, migrasi ulang, lalu seed  |
+| `npm run drive:auth`  | Otorisasi akun Google Drive dinas (sekali saja)      |
 
 ---
 
@@ -275,31 +287,114 @@ sisi server.
 
 ---
 
-## Cara Kerja Link Google Drive
+## Cara Kerja Penyimpanan Dokumen
 
-Administrator cukup menempelkan link berbagi dari Google Drive. Aplikasi akan
-mengurai ID berkas secara otomatis dan menyusun URL pratinjau serta unduhan.
+Admin cukup memilih berkas di form SIDAPUR. Aplikasi yang mengunggahnya ke
+Google Drive, menaruhnya di folder sesuai kategori, dan mencatat tautannya.
 
-Format yang dikenali:
+```
+Admin pilih berkas
+      |
+      v
+SIDAPUR unggah ke Google Drive akun dinas
+      |
+      +-- folder induk : SIDAPUR
+      |     +-- Perencanaan/
+      |     +-- Monev/
+      |     +-- Data Sektoral/
+      v
+Berkas tetap PRIVAT di Drive
+      |
+      v
+Pegawai membuka dokumen di SIDAPUR
+      |
+      v
+/api/dokumen/[id]/file  <- cek login + cek hak akses bidang
+      |
+      v
+Isi berkas disalurkan ke pengguna
+```
 
-| Link yang ditempel                                        | Hasil                      |
-| --------------------------------------------------------- | -------------------------- |
-| `https://drive.google.com/file/d/FILE_ID/view?usp=sharing` | Pratinjau + download       |
-| `https://drive.google.com/open?id=FILE_ID`                 | Pratinjau + download       |
-| `https://drive.google.com/uc?id=FILE_ID&export=download`   | Pratinjau + download       |
-| `https://docs.google.com/document/d/FILE_ID/edit`          | Pratinjau + ekspor PDF     |
-| `https://drive.google.com/drive/folders/FOLDER_ID`         | Hanya tombol "Buka di Drive" |
+### Satu akun Google untuk seluruh dinas
 
-Validasi menolak URL yang bukan milik `drive.google.com` /
-`docs.google.com`, sehingga link Dropbox atau URL sembarangan tidak bisa
-tersimpan.
+Berkas **tidak** disimpan di Drive pribadi pegawai, melainkan di satu akun
+Google milik dinas. Alasannya: kalau memakai akun pribadi, saat pegawai mutasi
+atau akunnya dihapus, arsip dinas ikut hilang.
 
-> **Penting soal izin berbagi.** Agar pratinjau tampil untuk semua staff, berkas
-> di Google Drive harus di-set **"Siapa saja yang memiliki link" → Viewer**.
-> Bila berkas masih privat, iframe akan menampilkan permintaan login dari
-> Google — itu perilaku Google Drive, bukan kesalahan aplikasi.
+Pegawai tetap masuk aplikasi dengan **email + password** — tidak perlu punya
+akun Google sama sekali. Akun Google dinas hanya diotorisasi sekali oleh
+pengelola aplikasi.
 
----
+**Langkah pemasangan (sekali saja):**
+
+1. Siapkan akun Google dinas, misalnya `admindatapurriau@gmail.com`
+2. Buka <https://console.cloud.google.com> → buat project → aktifkan
+   **Google Drive API**
+3. Buat **OAuth Client ID** bertipe *Web application*, tambahkan redirect URI:
+   `http://localhost:5353/oauth2callback`
+4. Ubah status publikasi menjadi **In production**. Kalau dibiarkan *Testing*,
+   refresh token kedaluwarsa tiap 7 hari dan unggahan berhenti berfungsi.
+5. Isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di `.env`
+6. Jalankan otorisasi, lalu masuk memakai akun dinas:
+
+   ```bash
+   npm run drive:auth
+   ```
+
+7. Salin `GOOGLE_REFRESH_TOKEN` yang tercetak ke `.env`, lalu jalankan ulang
+   aplikasi
+
+Selama `GOOGLE_REFRESH_TOKEN` belum diisi, form tambah dokumen tetap terbuka
+tetapi menolak menyimpan, disertai keterangan yang jelas.
+
+Folder induk bernama `SIDAPUR` dibuat otomatis di Drive akun dinas, dan di
+dalamnya dibuatkan satu subfolder untuk tiap kategori saat dokumen pertama
+kategori itu diunggah. Mengubah kategori sebuah dokumen ikut memindahkan
+berkasnya ke folder yang sesuai, dan menghapus dokumen juga menghapus berkasnya
+di Drive.
+
+### Berkas tetap privat
+
+Berkas di Drive tidak dibuat "siapa saja yang memiliki link". Satu-satunya
+jalan membukanya adalah lewat SIDAPUR, yang memeriksa dua hal lebih dulu:
+pengguna sudah login, dan kategori dokumen termasuk bidang yang boleh ia akses.
+Tautan yang bocor ke luar tidak bisa dipakai orang luar.
+
+Konsekuensinya: pratinjau di halaman detail hanya tersedia untuk **PDF, gambar,
+dan teks** — jenis yang bisa ditampilkan peramban sendiri. Word dan Excel tetap
+bisa diunduh, tetapi tidak bisa dipratinjau. Menyimpan dokumen dalam format PDF
+sangat disarankan.
+
+Batas ukuran berkas **100 MB**. Berkas melewati memori server saat diunggah,
+jadi pastikan server punya RAM memadai bila sering mengunggah berkas besar.
+
+## Hak Akses Dokumen
+
+Secara bawaan **seluruh pegawai yang sudah login dapat mencari, membuka, dan
+mengunduh semua dokumen**, lintas bidang. Antar bidang memang saling
+membutuhkan data, jadi tidak ada sekat.
+
+Tombol **Unduh** tersedia langsung di daftar dokumen — di beranda, halaman
+kategori, maupun panel admin — sehingga berkas bisa diambil tanpa perlu membuka
+halaman detail lebih dulu.
+
+| Peran | Yang bisa dilakukan |
+| --- | --- |
+| STAFF | Cari, lihat, pratinjau, unduh **semua** dokumen |
+| ADMIN | Semua yang di atas, ditambah kelola dokumen, master data, dan pengguna |
+
+### Membatasi akses ke bidang tertentu (opsional)
+
+Bila suatu saat ada akun yang perlu dipersempit — misalnya akun magang yang
+hanya boleh melihat data Monev — buka **Pengguna → Batasi bidang**, lalu centang
+kategori yang diizinkan.
+
+- **Tanpa centang** (bawaan) → akun bebas melihat semua dokumen
+- **Ada centang** → akun hanya melihat kategori yang dicentang; kategori lain
+  tampil sebagai halaman 404 dan permintaan berkasnya ditolak
+
+Pembatasan ini berlaku sampai ke endpoint berkas, bukan sekadar menyembunyikan
+tampilan. Admin tidak terpengaruh pengaturan ini dan selalu melihat semuanya.
 
 ## Build Produksi
 

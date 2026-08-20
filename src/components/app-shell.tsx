@@ -29,7 +29,7 @@ export function AppShell({
                 SIDAPUR
               </span>
               <span className="block text-[11px] leading-tight text-brand-200">
-                Sistem Informasi Data PUPR-PKPP
+                Sistem Informasi Data PUPR
               </span>
             </span>
           </Link>

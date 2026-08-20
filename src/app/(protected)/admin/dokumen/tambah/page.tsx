@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { DocumentForm } from "@/components/document-form";
 import { EmptyState, LinkButton, PageHeader } from "@/components/ui";
+import { isDriveConfigured } from "@/lib/google-drive";
 import { getCategoryTree } from "@/lib/queries";
 import { requireAdmin } from "@/lib/session";
 
@@ -21,7 +22,7 @@ export default async function AddDocumentPage() {
       />
 
       {hasDocumentType ? (
-        <DocumentForm categories={categories} />
+        <DocumentForm categories={categories} driveReady={isDriveConfigured()} />
       ) : (
         <EmptyState
           title="Master data belum siap"

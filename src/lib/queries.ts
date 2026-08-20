@@ -8,6 +8,11 @@ import { slugify } from "@/lib/utils";
 export interface DocumentFilters {
   /** Kata kunci: dicocokkan ke nama dokumen, keterangan, atau tahun. */
   q?: string;
+  /**
+   * Kategori yang boleh dilihat pengguna. `null`/undefined berarti tanpa
+   * batas (ADMIN); array kosong berarti tidak boleh melihat apa pun.
+   */
+  allowedCategoryIds?: string[] | null;
   categoryId?: string;
   documentTypeId?: string;
   year?: number;
@@ -40,6 +45,12 @@ export function buildDocumentWhere(
     conditions.push({ OR: or });
   }
 
+  // Pembatasan per bidang selalu diterapkan lebih dulu, terlepas dari
+  // filter apa pun yang dikirim pengguna lewat URL.
+  if (Array.isArray(filters.allowedCategoryIds)) {
+    conditions.push({ categoryId: { in: filters.allowedCategoryIds } });
+  }
+
   if (filters.categoryId) conditions.push({ categoryId: filters.categoryId });
   if (filters.documentTypeId) {
     conditions.push({ documentTypeId: filters.documentTypeId });
@@ -58,6 +69,8 @@ export const documentListSelect = {
   year: true,
   version: true,
   createdAt: true,
+  // Dipakai untuk menentukan apakah tombol unduh perlu ditampilkan.
+  driveFileId: true,
   category: { select: { id: true, name: true } },
   documentType: { select: { id: true, name: true } },
 } satisfies Prisma.DocumentSelect;
@@ -87,8 +100,13 @@ export async function findDocuments(
 }
 
 /** Kategori beserta jumlah dokumen dan daftar jenis dokumennya. */
-export async function getCategoriesOverview() {
+export async function getCategoriesOverview(
+  allowedCategoryIds?: string[] | null,
+) {
   const categories = await prisma.category.findMany({
+    where: Array.isArray(allowedCategoryIds)
+      ? { id: { in: allowedCategoryIds } }
+      : {},
     orderBy: { name: "asc" },
     include: {
       documentTypes: {

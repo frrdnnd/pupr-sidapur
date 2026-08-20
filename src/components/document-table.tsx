@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { DownloadButton } from "@/components/download-button";
 import { Badge } from "@/components/ui";
 import type { DocumentListItem } from "@/lib/queries";
 import { formatDate } from "@/lib/utils";
@@ -41,6 +42,9 @@ export function DocumentTable({
             <th scope="col" className="px-4 py-3 font-semibold">
               Tanggal Upload
             </th>
+            <th scope="col" className="px-4 py-3 text-right font-semibold">
+              Berkas
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -71,6 +75,12 @@ export function DocumentTable({
               <td className="px-4 py-3 whitespace-nowrap text-slate-500">
                 {formatDate(document.createdAt)}
               </td>
+              <td className="px-4 py-3 text-right">
+                <DownloadButton
+                  documentId={document.id}
+                  hasFile={Boolean(document.driveFileId)}
+                />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -79,10 +89,10 @@ export function DocumentTable({
       {/* Tampilan kartu (< md) */}
       <ul className="divide-y divide-slate-100 md:hidden">
         {documents.map((document) => (
-          <li key={document.id}>
+          <li key={document.id} className="px-4 py-3">
             <Link
               href={`/dashboard/dokumen/${document.id}`}
-              className="block px-4 py-3 transition-colors hover:bg-slate-50"
+              className="block transition-colors hover:opacity-80"
             >
               <p className="font-medium text-brand-700">{document.name}</p>
               <p className="mt-1 text-xs text-slate-500">
@@ -95,6 +105,13 @@ export function DocumentTable({
                 <span>Diunggah {formatDate(document.createdAt)}</span>
               </div>
             </Link>
+            <div className="mt-2.5 border-t border-slate-100 pt-2.5">
+              <DownloadButton
+                documentId={document.id}
+                hasFile={Boolean(document.driveFileId)}
+                label="Unduh berkas"
+              />
+            </div>
           </li>
         ))}
       </ul>

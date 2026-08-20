@@ -10,26 +10,37 @@ export const metadata: Metadata = { title: "Kelola Pengguna" };
 export default async function UsersPage() {
   const currentUser = await requireAdmin();
 
-  const users = await prisma.user.findMany({
-    orderBy: [{ role: "asc" }, { name: "asc" }],
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      createdAt: true,
-      _count: { select: { documents: true } },
-    },
-  });
+  const [users, categories] = await Promise.all([
+    prisma.user.findMany({
+      orderBy: [{ role: "asc" }, { name: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true,
+        categories: { select: { id: true, name: true }, orderBy: { name: "asc" } },
+        _count: { select: { documents: true } },
+      },
+    }),
+    prisma.category.findMany({
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
 
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader
         title="Kelola Pengguna"
-        description="Semua akun adalah pegawai internal. Admin dapat mengelola dokumen dan master data; Staff hanya dapat mencari, melihat, dan mengunduh."
+        description="Semua akun adalah pegawai internal. Seluruh pegawai dapat mencari, melihat, dan mengunduh semua dokumen. Akses sebuah akun staff dapat dipersempit ke bidang tertentu bila diperlukan."
       />
 
-      <UserManager users={users} currentUserId={currentUser.id} />
+      <UserManager
+        users={users}
+        categories={categories}
+        currentUserId={currentUser.id}
+      />
     </div>
   );
 }

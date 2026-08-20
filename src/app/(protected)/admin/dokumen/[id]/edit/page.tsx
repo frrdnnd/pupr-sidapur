@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { DocumentForm } from "@/components/document-form";
 import { PageHeader } from "@/components/ui";
 import { prisma } from "@/lib/prisma";
+import { isDriveConfigured } from "@/lib/google-drive";
 import { getCategoryTree } from "@/lib/queries";
 import { requireAdmin } from "@/lib/session";
 import { formatDateTime } from "@/lib/utils";
@@ -46,6 +47,7 @@ export default async function EditDocumentPage({ params }: PageProps) {
 
       <DocumentForm
         categories={categories}
+        driveReady={isDriveConfigured()}
         document={{
           id: document.id,
           categoryId: document.categoryId,

@@ -7,35 +7,13 @@ import { z } from "zod";
 
 const CURRENT_YEAR = new Date().getFullYear();
 
-/** Host yang diterima sebagai link Google Drive. */
-const DRIVE_HOSTS = [
-  "drive.google.com",
-  "docs.google.com",
-  "drive.usercontent.google.com",
-];
-
-/**
- * Memastikan URL benar-benar mengarah ke Google Drive / Google Docs,
- * bukan sekadar URL valid.
- */
-export function isGoogleDriveUrl(value: string): boolean {
-  try {
-    const url = new URL(value.trim());
-    if (url.protocol !== "https:" && url.protocol !== "http:") return false;
-    const host = url.hostname.toLowerCase();
-    return DRIVE_HOSTS.some((allowed) => host === allowed);
-  } catch {
-    return false;
-  }
-}
-
 export const loginSchema = z.object({
   email: z.string().min(1, "Email wajib diisi").email("Format email tidak valid"),
   password: z.string().min(1, "Password wajib diisi"),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
-export const documentSchema = z.object({
+export const documentFormSchema = z.object({
   categoryId: z.string().min(1, "Kategori wajib dipilih"),
   documentTypeId: z.string().min(1, "Jenis dokumen wajib dipilih"),
   name: z
@@ -61,17 +39,8 @@ export const documentSchema = z.object({
     .max(5000, "Keterangan maksimal 5000 karakter")
     .optional()
     .or(z.literal("")),
-  driveLink: z
-    .string()
-    .trim()
-    .min(1, "Link Google Drive wajib diisi")
-    .max(600, "Link terlalu panjang")
-    .refine(isGoogleDriveUrl, {
-      message:
-        "Harus berupa URL Google Drive yang valid (drive.google.com atau docs.google.com)",
-    }),
 });
-export type DocumentInput = z.infer<typeof documentSchema>;
+export type DocumentFormInput = z.infer<typeof documentFormSchema>;
 
 export const categorySchema = z.object({
   name: z
@@ -112,8 +81,19 @@ export const createUserSchema = z.object({
     .max(190, "Email terlalu panjang"),
   password: passwordField,
   role: z.enum(["ADMIN", "STAFF"], { message: "Role tidak valid" }),
+  /**
+   * Kategori/bidang yang boleh diakses. Hanya berlaku untuk STAFF —
+   * ADMIN otomatis melihat seluruh kategori.
+   */
+  categoryIds: z.array(z.string().min(1)),
 });
 export type CreateUserInput = z.infer<typeof createUserSchema>;
+
+export const userCategoriesSchema = z.object({
+  userId: z.string().min(1),
+  categoryIds: z.array(z.string().min(1)),
+});
+export type UserCategoriesInput = z.infer<typeof userCategoriesSchema>;
 
 export const resetPasswordSchema = z.object({
   userId: z.string().min(1),

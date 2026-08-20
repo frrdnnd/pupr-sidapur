@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
 import { DrivePreview } from "@/components/drive-preview";
-import { Alert, Badge, Card, LinkButton, PageHeader } from "@/components/ui";
-import { parseDriveLink } from "@/lib/drive";
+import { Badge, Card, LinkButton, PageHeader } from "@/components/ui";
+import { getAllowedCategoryIds, isCategoryAllowed } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { formatDateTime, slugify } from "@/lib/utils";
@@ -39,8 +39,13 @@ export default async function DocumentDetailPage({ params }: PageProps) {
   const document = await getDocument(id);
   if (!document) notFound();
 
-  const drive = parseDriveLink(document.driveLink);
+  const allowedCategoryIds = await getAllowedCategoryIds(user);
+  if (!isCategoryAllowed(allowedCategoryIds, document.category.id)) notFound();
+
   const categorySlug = slugify(document.category.name);
+  // Berkas tidak diambil langsung dari Google Drive oleh peramban — semuanya
+  // lewat endpoint aplikasi yang memeriksa hak akses lebih dulu.
+  const fileUrl = `/api/dokumen/${document.id}/file`;
 
   return (
     <div>
@@ -73,55 +78,55 @@ export default async function DocumentDetailPage({ params }: PageProps) {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <div className="space-y-4">
-          <DrivePreview drive={drive} title={document.name} />
+          <DrivePreview
+            fileUrl={fileUrl}
+            mimeType={document.driveMimeType}
+            title={document.name}
+            hasFile={Boolean(document.driveFileId)}
+          />
 
           <div className="flex flex-wrap gap-3">
             <a
-              href={drive.originalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={`${fileUrl}?mode=download`}
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
             >
-              Buka di Google Drive
               <svg
                 className="h-4 w-4"
                 viewBox="0 0 20 20"
                 fill="currentColor"
                 aria-hidden="true"
               >
-                <path d="M11 3a1 1 0 1 0 0 2h2.586l-6.293 6.293a1 1 0 1 0 1.414 1.414L15 6.414V9a1 1 0 1 0 2 0V4a1 1 0 0 0-1-1h-5Z" />
-                <path d="M5 5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3a1 1 0 1 0-2 0v3H5V7h3a1 1 0 0 0 0-2H5Z" />
+                <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z" />
+                <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" />
               </svg>
+              Unduh berkas
             </a>
 
-            {drive.downloadUrl ? (
+            {user.role === "ADMIN" ? (
               <a
-                href={drive.downloadUrl}
+                href={document.driveLink}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
               >
+                Buka di Google Drive
                 <svg
                   className="h-4 w-4"
                   viewBox="0 0 20 20"
                   fill="currentColor"
                   aria-hidden="true"
                 >
-                  <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z" />
-                  <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" />
+                  <path d="M11 3a1 1 0 1 0 0 2h2.586l-6.293 6.293a1 1 0 1 0 1.414 1.414L15 6.414V9a1 1 0 1 0 2 0V4a1 1 0 0 0-1-1h-5Z" />
+                  <path d="M5 5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3a1 1 0 1 0-2 0v3H5V7h3a1 1 0 0 0 0-2H5Z" />
                 </svg>
-                Download
               </a>
             ) : null}
           </div>
 
-          {drive.kind === "unknown" ? (
-            <Alert tone="error">
-              Link Google Drive dokumen ini tidak dapat dikenali formatnya,
-              sehingga pratinjau tidak tersedia. Hubungi administrator untuk
-              memperbaiki link.
-            </Alert>
-          ) : null}
+          <p className="text-xs text-slate-500">
+            Berkas disimpan privat di Google Drive dinas dan hanya dapat dibuka
+            lewat aplikasi ini oleh pegawai yang berhak.
+          </p>
         </div>
 
         <aside className="space-y-6">

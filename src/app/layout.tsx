@@ -12,11 +12,11 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "SIDAPUR — Sistem Informasi Data PUPR-PKPP",
+    default: "SIDAPUR — Sistem Informasi Data PUPR",
     template: "%s · SIDAPUR",
   },
   description:
-    "Sistem informasi dan manajemen dokumen internal Dinas Pekerjaan Umum dan Penataan Ruang - Perumahan dan Kawasan Permukiman.",
+    "Sistem informasi dan manajemen dokumen internal Dinas Pekerjaan Umum dan Penataan Ruang.",
   // Aplikasi internal: jangan diindeks mesin pencari.
   robots: { index: false, follow: false },
 };

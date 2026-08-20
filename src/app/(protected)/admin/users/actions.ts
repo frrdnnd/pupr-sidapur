@@ -7,7 +7,11 @@ import bcrypt from "bcryptjs";
 import { fail, ok, toFieldErrors, type ActionResult } from "@/lib/action-result";
 import { prisma } from "@/lib/prisma";
 import { assertAdmin } from "@/lib/session";
-import { createUserSchema, resetPasswordSchema } from "@/lib/validations";
+import {
+  createUserSchema,
+  resetPasswordSchema,
+  userCategoriesSchema,
+} from "@/lib/validations";
 
 const BCRYPT_ROUNDS = 12;
 
@@ -23,7 +27,7 @@ export async function createUser(input: unknown): Promise<ActionResult> {
     return fail("Periksa isian form.", toFieldErrors(parsed.error.issues));
   }
 
-  const { name, email, password, role } = parsed.data;
+  const { name, email, password, role, categoryIds } = parsed.data;
 
   try {
     await prisma.user.create({
@@ -32,6 +36,11 @@ export async function createUser(input: unknown): Promise<ActionResult> {
         email,
         password: await bcrypt.hash(password, BCRYPT_ROUNDS),
         role: role as Role,
+        // Admin melihat semua kategori, jadi relasinya hanya diisi untuk staff.
+        categories:
+          role === Role.STAFF && categoryIds.length
+            ? { connect: categoryIds.map((id) => ({ id })) }
+            : undefined,
       },
     });
 
@@ -87,6 +96,33 @@ export async function resetUserPassword(
     }
     console.error("Gagal reset password:", error);
     return fail("Terjadi kesalahan saat reset password.");
+  }
+}
+
+/** Menetapkan kategori/bidang mana saja yang boleh diakses seorang staff. */
+export async function setUserCategories(input: unknown): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+  } catch (error) {
+    return fail((error as Error).message);
+  }
+
+  const parsed = userCategoriesSchema.safeParse(input);
+  if (!parsed.success) return fail("Data tidak valid.");
+
+  try {
+    await prisma.user.update({
+      where: { id: parsed.data.userId },
+      data: {
+        categories: { set: parsed.data.categoryIds.map((id) => ({ id })) },
+      },
+    });
+    revalidatePath("/admin/users");
+    revalidatePath("/dashboard");
+    return ok(undefined, "Hak akses bidang diperbarui.");
+  } catch (error) {
+    console.error("Gagal mengubah hak akses kategori:", error);
+    return fail("Terjadi kesalahan saat mengubah hak akses.");
   }
 }
 

@@ -30,7 +30,7 @@ export default async function LoginPage({
             SIDAPUR
           </h1>
           <p className="mt-2 text-sm text-brand-100">
-            Sistem Informasi Data PUPR-PKPP
+            Sistem Informasi Data PUPR
           </p>
         </div>
 

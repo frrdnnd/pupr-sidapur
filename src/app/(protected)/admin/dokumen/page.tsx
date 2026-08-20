@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { DeleteDocumentButton } from "@/app/(protected)/admin/dokumen/delete-document-button";
+import { DownloadButton } from "@/components/download-button";
 import { Badge, Card, EmptyState, inputClass, LinkButton, PageHeader, buttonClass } from "@/components/ui";
 import { prisma } from "@/lib/prisma";
 import { findDocuments } from "@/lib/queries";
@@ -202,6 +203,10 @@ export default async function AdminDocumentsPage({
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-3">
+                      <DownloadButton
+                        documentId={document.id}
+                        hasFile={Boolean(document.driveFileId)}
+                      />
                       <Link
                         href={`/dashboard/${slugify(document.category.name)}`}
                         className="text-sm font-medium text-slate-500 hover:text-slate-700 hover:underline"

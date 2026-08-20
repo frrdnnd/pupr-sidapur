@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { DocumentTable } from "@/components/document-table";
 import { SearchBar } from "@/components/search-bar";
 import { Alert, Card, EmptyState } from "@/components/ui";
+import { getAllowedCategoryIds } from "@/lib/access";
 import { findDocuments, getCategoriesOverview } from "@/lib/queries";
 import { requireUser } from "@/lib/session";
 
@@ -26,9 +27,14 @@ export default async function DashboardPage({
   const { q, error } = await searchParams;
   const keyword = q?.trim() ?? "";
 
+  // Staff hanya melihat kategori bidangnya; admin melihat semuanya.
+  const allowedCategoryIds = await getAllowedCategoryIds(user);
+
   const [categories, searchResult] = await Promise.all([
-    getCategoriesOverview(),
-    keyword ? findDocuments({ q: keyword }, { take: 50 }) : null,
+    getCategoriesOverview(allowedCategoryIds),
+    keyword
+      ? findDocuments({ q: keyword, allowedCategoryIds }, { take: 50 })
+      : null,
   ]);
 
   const totalDocuments = categories.reduce(
@@ -49,7 +55,7 @@ export default async function DashboardPage({
           Selamat datang, {user.name}
         </p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-          Sistem Informasi Data PUPR-PKPP
+          Sistem Informasi Data PUPR
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-brand-100">
           Cari dokumen perencanaan, monitoring &amp; evaluasi, serta data
